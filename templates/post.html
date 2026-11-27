@@ -7,11 +7,11 @@
   "@type": "NewsArticle",
   "mainEntityOfPage": {
     "@type": "WebPage",
-    "@id": "{{ request.url }}"
+    "@id": {{ request.base_url | tojson }}
   },
-  "headline": "{{ post.title }}",
-  "datePublished": "{{ post.date_posted.isoformat() }}",
-  "dateModified": "{{ post.date_posted.isoformat() }}",
+  "headline": {{ post.title | tojson }},
+  "datePublished": {{ post.date_posted.isoformat() | tojson }},
+  "dateModified": {{ post.date_posted.isoformat() | tojson }},
   "author": {
     "@type": "Organization",
     "name": "RADIO VALENCIA"
@@ -24,190 +24,258 @@
       "url": "https://radio-valencia.onrender.com/static/fav.png"
     }
   },
-  "image": {% if post.images %}"{{ post.images[0].url | safe }}"{% else %}"https://radio-valencia.onrender.com/static/fav.png"{% endif %},
-  "description": "{{ description }}"
+  "image": {{ (post.images[0].url if post.images else 'https://radio-valencia.onrender.com/static/fav.png') | tojson }},
+  "description": {{ (description or '') | tojson }}
 }
 </script>
 {% endblock %}
 
 {% block content %}
+{% set months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'] %}
+{% set category_names = {'news': 'Новости', 'history': 'История', 'finance': 'Финансы', 'sport': 'Спорт'} %}
 
-<article class="max-w-4xl mx-auto">
-    <header class="px-6 py-3 md:py-4">
-        <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 leading-snug text-left">
+<style>
+    /* Оформление текста статьи: компактно и минималистично */
+    .article-body { font-size: 1.0625rem; line-height: 1.75; color: #1f2937; overflow-wrap: anywhere; }
+    @media (min-width: 768px) { .article-body { font-size: 1.125rem; } }
+
+    .article-body > :first-child { margin-top: 0; }
+    .article-body p { margin: 0 0 1rem; }
+
+    .article-body :is(h1, h2) {
+        font-size: 1.4rem; line-height: 1.3; font-weight: 700;
+        letter-spacing: -0.01em; margin: 2rem 0 0.75rem; color: #111827;
+    }
+    .article-body h3 {
+        font-size: 1.2rem; line-height: 1.35; font-weight: 700;
+        margin: 1.5rem 0 0.5rem; color: #111827;
+    }
+    @media (min-width: 768px) {
+        .article-body :is(h1, h2) { font-size: 1.65rem; }
+        .article-body h3 { font-size: 1.3rem; }
+    }
+
+    .article-body :is(ul, ol) { margin: 0 0 1rem; padding-left: 1.25rem; }
+    .article-body li { margin: 0.3rem 0; padding-left: 0.15rem; }
+    .article-body li::marker { color: #dc2626; }
+    .article-body li > p { margin: 0; }
+
+    .article-body blockquote {
+        margin: 1.25rem 0; padding: 0.1rem 0 0.1rem 1rem;
+        border-left: 3px solid #ef4444; font-style: normal; color: #4b5563;
+    }
+    .article-body blockquote p::before,
+    .article-body blockquote p::after { content: none; }
+
+    .article-body a { color: #dc2626; text-decoration: underline; text-underline-offset: 3px; }
+    .article-body a:hover { color: #991b1b; }
+
+    .article-body img {
+        max-width: 100%; height: auto; border-radius: 0.75rem; margin: 1.25rem auto;
+    }
+    .article-body hr { border: 0; border-top: 1px solid #e5e7eb; margin: 2rem 0; }
+
+    /* Таблица: компактная и с прокруткой вбок на узких экранах */
+    .article-body table {
+        display: block; width: 100%; overflow-x: auto;
+        border-collapse: collapse; font-size: 0.9rem; line-height: 1.45; margin: 1.25rem 0;
+    }
+    .article-body :is(th, td) {
+        padding: 0.55rem 0.75rem; text-align: left; vertical-align: top;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .article-body th { font-weight: 600; color: #111827; white-space: nowrap; border-bottom: 2px solid #d1d5db; }
+
+    .article-body pre {
+        overflow-x: auto; padding: 0.85rem 1rem; border-radius: 0.75rem;
+        background: #111827; color: #f3f4f6; font-size: 0.9rem; margin: 1.25rem 0;
+    }
+    .article-body :not(pre) > code {
+        background: #f3f4f6; padding: 0.1rem 0.35rem; border-radius: 0.3rem; font-size: 0.9em;
+    }
+</style>
+
+<article class="max-w-3xl mx-auto md:bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm md:p-10">
+
+    <!-- Заголовок -->
+    <header class="mb-5">
+        <div class="flex items-center gap-2 text-xs text-gray-500 mb-3">
+            <span class="font-semibold uppercase tracking-wide text-red-600">
+                {{ category_names.get(post.category, 'Новости') }}
+            </span>
+            <span aria-hidden="true">·</span>
+            <time datetime="{{ post.date_posted.isoformat() }}">
+                {{ post.date_posted.day }} {{ months[post.date_posted.month - 1] }} {{ post.date_posted.year }}
+            </time>
+            <span aria-hidden="true">·</span>
+            <span>{{ post.views }} просмотров</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 leading-tight tracking-tight">
             {{ post.title }}
         </h1>
     </header>
 
+    <!-- Фото / карусель -->
     {% if post.images %}
-    <div class="relative mx-auto my-4 md:my-6 rounded-2xl overflow-hidden shadow-2xl group">
-        <div class="relative overflow-hidden">
-            <div class="w-full aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9] bg-gray-100">
-                {% for img in post.images %}
-                <div class="carousel-item absolute inset-0 transition-opacity duration-1000 ease-in-out {{ 'opacity-100 z-10 visible' if loop.first else 'opacity-0 z-0 invisible' }}">
-                    <img src="{{ img.url | safe }}" alt="{{ post.title }} — изображение {{ loop.index }}" 
-                         loading="lazy"
-                         class="w-full h-full object-cover object-center">
-                </div>
-                {% endfor %}
+    <div id="carousel" class="relative mb-6 rounded-xl overflow-hidden bg-gray-100 group">
+        <div class="relative w-full aspect-[16/10] sm:aspect-[16/9]">
+            {% for img in post.images %}
+            <div class="carousel-item absolute inset-0 transition-opacity duration-500 ease-in-out {{ 'opacity-100 z-10 visible' if loop.first else 'opacity-0 z-0 invisible' }}">
+                <img src="{{ img.url }}" alt="{{ post.title }} — изображение {{ loop.index }}"
+                     {% if not loop.first %}loading="lazy"{% endif %}
+                     class="w-full h-full object-cover object-center">
             </div>
-
-            {% if post.images|length > 1 %}
-            <button id="prev-btn" class="absolute top-1/2 -translate-y-1/2 left-4 lg:left-8 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center w-10 h-10 bg-white/70 hover:bg-white rounded-full shadow-md">
-                <svg class="w-5 h-5 text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
-                </svg>
-            </button>
-            <button id="next-btn" class="absolute top-1/2 -translate-y-1/2 right-4 lg:right-8 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center w-10 h-10 bg-white/70 hover:bg-white rounded-full shadow-md">
-                <svg class="w-5 h-5 text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
-                </svg>
-            </button>
-            {% endif %}
+            {% endfor %}
         </div>
 
         {% if post.images|length > 1 %}
-        <div class="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex space-x-2 z-20">
+        <button id="prev-btn" type="button" aria-label="Предыдущее фото"
+                class="absolute top-1/2 -translate-y-1/2 left-3 z-20 flex items-center justify-center w-9 h-9 bg-white/80 hover:bg-white rounded-full shadow transition-opacity md:opacity-0 md:group-hover:opacity-100">
+            <svg class="w-4 h-4 text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
+            </svg>
+        </button>
+        <button id="next-btn" type="button" aria-label="Следующее фото"
+                class="absolute top-1/2 -translate-y-1/2 right-3 z-20 flex items-center justify-center w-9 h-9 bg-white/80 hover:bg-white rounded-full shadow transition-opacity md:opacity-0 md:group-hover:opacity-100">
+            <svg class="w-4 h-4 text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+            </svg>
+        </button>
+
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20">
             {% for img in post.images %}
-            <button class="dot w-2.5 h-2.5 rounded-full transition {{ 'bg-white shadow-sm' if loop.first else 'bg-white/40' }} hover:bg-white"></button>
+            <button type="button" aria-label="Фото {{ loop.index }}"
+                    class="dot w-2 h-2 rounded-full transition {{ 'bg-white shadow-sm' if loop.first else 'bg-white/50' }}"></button>
             {% endfor %}
         </div>
         {% endif %}
     </div>
     {% endif %}
 
-    <div class="px-6 py-4 border-b border-gray-200">
-        <div class="text-gray-600 text-sm flex items-center gap-6 flex-nowrap">
-            <time datetime="{{ post.date_posted.isoformat() }}" class="flex items-center whitespace-nowrap">
-                <svg class="w-4 h-4 mr-1.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                </svg>
-                {{ post.date_posted.strftime('%d %B %Y') }}
-            </time>
-            <div class="flex items-center whitespace-nowrap">
-                <svg class="w-4 h-4 mr-1.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
-                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
-                </svg>
-                {{ post.views }} просмотров
-            </div>
-        </div>
+    <!-- Текст статьи -->
+    <div class="prose prose-neutral max-w-none article-body">
+        {{ post.content | markdown | safe }}
     </div>
 
-    <section class="px-6 py-12">
-        <div class="prose prose-lg lg:prose-xl max-w-none mx-auto text-gray-800 leading-relaxed">
-            {{ post.content | markdown | safe }}
+    <!-- Реакции -->
+    <div class="flex items-center gap-3 mt-10 pt-6 border-t border-gray-200">
+        <form method="POST" action="{{ url_for('react', post_id=post.id, reaction_type='like') }}">
+            <button type="submit"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white hover:bg-green-50 hover:border-green-300 transition text-sm font-medium text-gray-700">
+                <span class="text-lg leading-none">👍</span>
+                <span>{{ post.likes }}</span>
+            </button>
+        </form>
+        <form method="POST" action="{{ url_for('react', post_id=post.id, reaction_type='dislike') }}">
+            <button type="submit"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white hover:bg-red-50 hover:border-red-300 transition text-sm font-medium text-gray-700">
+                <span class="text-lg leading-none">👎</span>
+                <span>{{ post.dislikes }}</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Комментарии -->
+    <section id="comments" class="mt-10">
+        <h2 class="text-xl font-bold text-gray-900 mb-4">Комментарии ({{ post.comments|length }})</h2>
+
+        {% if post.comments %}
+        <div class="divide-y divide-gray-200 mb-8">
+            {% for comment in post.comments %}
+            <div class="py-4">
+                <div class="flex items-baseline justify-between gap-3 mb-1">
+                    <p class="font-semibold text-gray-900">{{ comment.username }}</p>
+                    <p class="text-xs text-gray-500 whitespace-nowrap">
+                        {{ comment.date_posted.day }} {{ months[comment.date_posted.month - 1] }}, {{ comment.date_posted.strftime('%H:%M') }}
+                    </p>
+                </div>
+                <p class="text-gray-700 leading-relaxed whitespace-pre-line">{{ comment.content }}</p>
+            </div>
+            {% endfor %}
         </div>
+        {% else %}
+        <p class="text-gray-500 mb-8">Комментариев пока нет. Будьте первым!</p>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('add_comment', post_id=post.id) }}"
+              class="bg-gray-50 md:bg-gray-50 rounded-2xl p-5 space-y-4 border border-gray-100">
+            <h3 class="font-bold text-gray-900">Оставить комментарий</h3>
+            <div>
+                <label for="username" class="block text-sm font-medium text-gray-700 mb-1">Ваше имя</label>
+                <input type="text" id="username" name="username" required maxlength="50"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-xl bg-white focus:ring-4 focus:ring-red-100 focus:border-red-500 outline-none transition">
+            </div>
+            <div>
+                <label for="content" class="block text-sm font-medium text-gray-700 mb-1">Комментарий</label>
+                <textarea id="content" name="content" rows="4" required maxlength="2000"
+                          class="w-full px-4 py-3 border border-gray-300 rounded-xl bg-white focus:ring-4 focus:ring-red-100 focus:border-red-500 outline-none transition"></textarea>
+            </div>
+            <button type="submit"
+                    class="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-8 rounded-full transition">
+                Отправить
+            </button>
+        </form>
     </section>
 
-    <section class="py-6 md:py-8 bg-gray-50 border-t border-b">
-        <div class="max-w-4xl mx-auto px-6 flex items-center justify-between">
-            <form method="POST" action="{{ url_for('react', post_id=post.id, reaction_type='like') }}" class="text-center">
-                <button type="submit" class="text-4xl md:text-5xl hover:scale-110 transition transform duration-200">👍</button>
-                <p class="text-2xl font-bold text-green-600 mt-2">{{ post.likes }}</p>
-            </form>
-            
-            <form method="POST" action="{{ url_for('react', post_id=post.id, reaction_type='dislike') }}" class="text-center">
-                <button type="submit" class="text-4xl md:text-5xl hover:scale-110 transition transform duration-200">👎</button>
-                <p class="text-2xl font-bold text-red-600 mt-2">{{ post.dislikes }}</p>
-            </form>
-        </div>
-    </section>
-
-    <div class="text-center py-6">
-        <a href="{{ url_for('home') }}" class="inline-flex items-center text-red-600 hover:text-red-800 font-semibold text-xl transition">
-            ← Вернуться на главную
+    <div class="mt-10">
+        <a href="{{ url_for('home') }}" class="inline-flex items-center text-red-600 hover:text-red-800 font-medium transition">
+            ← На главную
         </a>
     </div>
-
-    <section id="comments" class="max-w-4xl mx-auto px-6 py-12">
-        <h2 class="text-3xl font-bold text-center text-gray-900 mb-8">Комментарии ({{ post.comments|length }})</h2>
-
-        <div class="space-y-4 mb-12">
-            {% if post.comments %}
-                {% for comment in post.comments %}
-                <div class="bg-white rounded-2xl p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <p class="font-bold text-xl text-gray-900">{{ comment.username }}</p>
-                        <p class="text-sm text-gray-500">{{ comment.date_posted.strftime('%d.%m.%Y в %H:%M') }}</p>
-                    </div>
-                    <p class="text-gray-700 leading-relaxed text-lg">{{ comment.content }}</p>
-                </div>
-                {% endfor %}
-            {% else %}
-                <p class="text-center text-gray-600 italic text-xl">Комментариев пока нет. Будьте первым!</p>
-            {% endif %}
-        </div>
-
-        <div class="bg-gradient-to-br from-red-50 to-orange-50 rounded-3xl p-8 shadow-2xl">
-            <h3 class="text-2xl font-bold text-center text-gray-900 mb-8">Оставить комментарий</h3>
-            <form method="POST" action="{{ url_for('add_comment', post_id=post.id) }}">
-                <div class="mb-6">
-                    <label for="username" class="block text-lg font-medium text-gray-700 mb-2">Ваше имя</label>
-                    <input type="text" id="username" name="username" required 
-                           class="w-full px-6 py-4 border border-gray-300 rounded-xl focus:ring-4 focus:ring-red-200 focus:border-red-500 transition text-lg">
-                </div>
-                <div class="mb-8">
-                    <label for="content" class="block text-lg font-medium text-gray-700 mb-2">Комментарий</label>
-                    <textarea id="content" name="content" rows="6" required 
-                              class="w-full px-6 py-4 border border-gray-300 rounded-xl focus:ring-4 focus:ring-red-200 focus:border-red-500 transition text-lg"></textarea>
-                </div>
-                <div class="text-center">
-                    <button type="submit" class="bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold py-4 px-12 rounded-full text-xl shadow-2xl transition transform hover:scale-105">
-                        Отправить
-                    </button>
-                </div>
-            </form>
-        </div>
-    </section>
 </article>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const items = document.querySelectorAll('.carousel-item');
-        const dots = document.querySelectorAll('.dot');
-        const prevBtn = document.getElementById('prev-btn');
-        const nextBtn = document.getElementById('next-btn');
+document.addEventListener('DOMContentLoaded', function () {
+    const items = document.querySelectorAll('.carousel-item');
+    const dots = document.querySelectorAll('.dot');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const carousel = document.getElementById('carousel');
 
-        if (items.length <= 1) return;
+    if (items.length <= 1) return;
 
-        let currentItem = 0;
+    let current = 0;
 
-        function updateCarousel() {
-            items.forEach((item, i) => {
-                if (i === currentItem) {
-                    item.classList.add('opacity-100', 'z-10', 'visible');
-                    item.classList.remove('opacity-0', 'z-0', 'invisible');
-                } else {
-                    item.classList.add('opacity-0', 'z-0', 'invisible');
-                    item.classList.remove('opacity-100', 'z-10', 'visible');
-                }
-            });
-            dots.forEach((dot, i) => {
-                dot.classList.toggle('bg-white', i === currentItem);
-                dot.classList.toggle('bg-white/40', i !== currentItem);
-            });
-        }
-
-        dots.forEach((dot, index) => {
-            dot.addEventListener('click', () => {
-                currentItem = index;
-                updateCarousel();
-            });
+    function update() {
+        items.forEach(function (item, i) {
+            const active = i === current;
+            item.classList.toggle('opacity-100', active);
+            item.classList.toggle('z-10', active);
+            item.classList.toggle('visible', active);
+            item.classList.toggle('opacity-0', !active);
+            item.classList.toggle('z-0', !active);
+            item.classList.toggle('invisible', !active);
         });
-
-        prevBtn.addEventListener('click', () => {
-            currentItem = (currentItem - 1 + items.length) % items.length;
-            updateCarousel();
+        dots.forEach(function (dot, i) {
+            dot.classList.toggle('bg-white', i === current);
+            dot.classList.toggle('bg-white/50', i !== current);
         });
+    }
 
-        nextBtn.addEventListener('click', () => {
-            currentItem = (currentItem + 1) % items.length;
-            updateCarousel();
-        });
+    function go(step) {
+        current = (current + step + items.length) % items.length;
+        update();
+    }
 
-        updateCarousel();
+    dots.forEach(function (dot, i) {
+        dot.addEventListener('click', function () { current = i; update(); });
     });
-</script>
+    if (prevBtn) prevBtn.addEventListener('click', function () { go(-1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { go(1); });
 
+    // Свайп пальцем на телефоне
+    let startX = null;
+    carousel.addEventListener('touchstart', function (e) {
+        startX = e.touches[0].clientX;
+    }, { passive: true });
+    carousel.addEventListener('touchend', function (e) {
+        if (startX === null) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+        startX = null;
+    });
+
+    update();
+});
+</script>
 {% endblock %}
