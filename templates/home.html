@@ -1,146 +1,116 @@
 {% extends "base.html" %}
 
-{% block title %}Главная — RADIO VALENCIA{% endblock %}
-{% block description %}RADIO VALENCIA — свежие новости Валенсии{% endblock %}
-{% block og_title %}Главная — RADIO VALENCIA{% endblock %}
-{% block og_description %}Последние новости Валенсии{% endblock %}
-
 {% block content %}
+{% set months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'] %}
 
-<div class="mb-8">
+{# Закреплённая новость показывается крупно, остальные идут сеткой #}
+{% set hero = posts[0] if (posts and posts[0].is_pinned) else none %}
+{% set rest = posts[1:] if hero else posts %}
+
+<h1 class="sr-only">RADIO VALENCIA — новости Валенсии</h1>
+
+{% if weather %}
+<div class="mb-6">
     {% include '_weather_widget.html' %}
 </div>
-
-<h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-6 border-b border-gray-200 pb-2">
-    Последние новости
-</h2>
+{% endif %}
 
 {% if posts %}
 
-{# ================= HERO / PINNED ================= #}
-{% set pinned = posts[0] if posts[0].is_pinned else none %}
-
-{% if pinned %}
-<a href="{{ url_for('post', post_id=pinned.id) }}" class="block mb-10">
-
-    <div class="relative w-full aspect-[16/9] sm:aspect-[21/9] rounded-2xl overflow-hidden shadow-lg bg-black">
-
-        {% if pinned.main_image_url %}
-        <img
-            src="{{ pinned.main_image_url }}"
-            alt="{{ pinned.title }}"
-            class="absolute inset-0 w-full h-full object-contain sm:object-cover">
+{# ================= ГЛАВНАЯ НОВОСТЬ ================= #}
+{% if hero %}
+<a href="{{ url_for('post', post_id=hero.id) }}"
+   class="group relative block mb-6 sm:mb-8 rounded-2xl overflow-hidden bg-gradient-to-br from-red-600 to-orange-500">
+    <div class="relative aspect-[4/3] sm:aspect-[21/9]">
+        {% if hero.main_image_url %}
+        <img src="{{ hero.main_image_url }}" alt="{{ hero.title }}" fetchpriority="high"
+             class="absolute inset-0 w-full h-full object-cover">
         {% endif %}
 
-        <!-- ГРАДИЕНТ СНИЗУ -->
-        <div class="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 via-black/40 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
 
-        <!-- ТЕКСТ -->
-        <div class="absolute inset-x-0 bottom-0">
-            <div class="p-4 sm:p-8 max-w-3xl text-white">
-
-                <div class="text-xs sm:text-sm opacity-80 mb-1 sm:mb-2">
-                    {{ pinned.date_posted.strftime('%d.%m.%Y %H:%M') }}
-                </div>
-
-                <!-- MOBILE-FIRST ЗАГОЛОВОК -->
-                <h1 class="
-                    text-lg
-                    sm:text-2xl
-                    lg:text-3xl
-                    font-bold
-                    leading-tight
-                    mb-2
-                ">
-                    {{ pinned.title }}
-                </h1>
-
-                <!-- ЛИД: ЖЁСТКО ОГРАНИЧЕН -->
-                <div class="
-                    text-sm
-                    sm:text-base
-                    opacity-90
-                    max-h-10
-                    sm:max-h-16
-                    overflow-hidden
-                ">
-                    {{ pinned.content | striptags }}
-                </div>
-
+        <div class="absolute inset-x-0 bottom-0 p-4 sm:p-8 text-white">
+            <div class="flex items-center gap-2 text-xs mb-2">
+                <span class="bg-red-600 rounded px-2 py-0.5 font-semibold uppercase tracking-wide">Главное</span>
+                <span class="text-white/80">
+                    {{ hero.date_posted.day }} {{ months[hero.date_posted.month - 1] }}{% if hero.date_posted.year != datetime.now().year %} {{ hero.date_posted.year }}{% endif %}
+                </span>
             </div>
+            <h2 class="text-xl sm:text-3xl font-bold leading-tight tracking-tight max-w-3xl line-clamp-3">
+                {{ hero.title }}
+            </h2>
+            <p class="hidden sm:block mt-2 max-w-2xl text-white/85 line-clamp-2">
+                {{ hero.content | markdown | striptags | truncate(180, False, '…') }}
+            </p>
         </div>
-
     </div>
 </a>
 {% endif %}
 
-{# ================= NEWS GRID ================= #}
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+<h2 class="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">Последние новости</h2>
 
-{% for post in posts if not post.is_pinned %}
-<a href="{{ url_for('post', post_id=post.id) }}"
-   class="block bg-white rounded-xl shadow hover:shadow-xl transition overflow-hidden">
+{# ================= СЕТКА НОВОСТЕЙ ================= #}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+    {% for post in rest %}
+    <a href="{{ url_for('post', post_id=post.id) }}"
+       class="group flex flex-row-reverse sm:flex-col gap-3 sm:gap-0 bg-white rounded-xl border border-gray-100 p-3 sm:p-0 sm:overflow-hidden hover:shadow-md transition">
 
-    <div class="relative aspect-[16/9] bg-gray-100 flex items-center justify-center overflow-hidden">
-        {% if post.main_image_url %}
-        <img
-            src="{{ post.main_image_url }}"
-            alt="{{ post.title }}"
-            class="w-full h-full object-contain sm:object-cover transition-transform duration-500 hover:scale-105">
-        {% endif %}
-    </div>
-
-    <div class="p-4 space-y-2">
-        <div class="text-xs text-gray-400">
-            {{ post.date_posted.strftime('%d.%m.%Y %H:%M') }}
+        <div class="shrink-0 w-28 h-24 sm:w-full sm:h-auto sm:aspect-[16/10] rounded-lg sm:rounded-none overflow-hidden bg-gray-100">
+            {% if post.main_image_url %}
+            <img src="{{ post.main_image_url }}" alt="{{ post.title }}" loading="lazy"
+                 class="w-full h-full object-cover sm:group-hover:scale-105 transition-transform duration-500">
+            {% endif %}
         </div>
 
-        <h3 class="text-base sm:text-lg font-bold leading-snug">
-            {{ post.title }}
-        </h3>
-
-        <p class="text-sm text-gray-600 max-h-16 overflow-hidden">
-            {{ post.content | striptags }}
-        </p>
-    </div>
-</a>
-{% endfor %}
+        <div class="min-w-0 flex-1 sm:p-4">
+            <div class="text-xs text-gray-500">
+                {{ post.date_posted.day }} {{ months[post.date_posted.month - 1] }}{% if post.date_posted.year != datetime.now().year %} {{ post.date_posted.year }}{% endif %}
+            </div>
+            <h3 class="mt-1 font-semibold text-gray-900 leading-snug sm:text-lg line-clamp-3 sm:line-clamp-2">
+                {{ post.title }}
+            </h3>
+            <p class="hidden sm:block mt-2 text-sm text-gray-600 line-clamp-3">
+                {{ post.content | markdown | striptags | truncate(150, False, '…') }}
+            </p>
+        </div>
+    </a>
+    {% endfor %}
 </div>
 
-{# ================= PAGINATION ================= #}
+{# ================= ПАГИНАЦИЯ ================= #}
 {% if pagination.pages > 1 %}
-<div class="mt-12 flex justify-center">
-    <div class="flex items-center gap-2 flex-wrap">
+{% set cur = pagination.page %}
+{% set total = pagination.pages %}
+<nav class="mt-10 flex justify-center" aria-label="Страницы">
+    <div class="flex items-center gap-1 flex-wrap justify-center text-sm">
 
         {% if pagination.has_prev %}
-        <a href="{{ url_for('home', page=pagination.prev_num) }}"
-           class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition">←</a>
+        <a href="{{ url_for('home') if pagination.prev_num == 1 else url_for('home', page=pagination.prev_num) }}"
+           class="px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 transition" aria-label="Назад">←</a>
         {% endif %}
 
-        {% for p in range(1, pagination.pages + 1) %}
-            {% if p == page %}
-                <span class="px-4 py-2 rounded bg-red-100 text-red-700 font-bold">
-                    {{ p }}
-                </span>
-            {% else %}
-                <a href="{{ url_for('home', page=p) }}"
-                   class="px-4 py-2 rounded border border-gray-300 hover:bg-gray-100 transition">
-                   {{ p }}
-                </a>
+        {% for p in range(1, total + 1) %}
+            {% if p == cur %}
+                <span class="px-3 py-2 rounded-lg bg-red-600 text-white font-semibold">{{ p }}</span>
+            {% elif p == 1 or p == total or (p - cur)|abs <= 1 %}
+                <a href="{{ url_for('home') if p == 1 else url_for('home', page=p) }}"
+                   class="px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 transition">{{ p }}</a>
+            {% elif (p - cur)|abs == 2 %}
+                <span class="px-1 text-gray-400">…</span>
             {% endif %}
         {% endfor %}
 
         {% if pagination.has_next %}
         <a href="{{ url_for('home', page=pagination.next_num) }}"
-           class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition">→</a>
+           class="px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 transition" aria-label="Вперёд">→</a>
         {% endif %}
 
     </div>
-</div>
+</nav>
 {% endif %}
 
 {% else %}
-<div class="text-center text-gray-500 py-12">
+<div class="text-center text-gray-500 py-16">
     Пока нет опубликованных новостей.
 </div>
 {% endif %}
