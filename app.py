@@ -44,6 +44,10 @@ else:
 
 CATEGORIES = {'news', 'history', 'finance', 'sport'}
 
+# --- Размеры картинок (в пикселях по ширине) ---
+CARD_IMAGE_WIDTH = 800      # карточки на главной и в разделах
+ARTICLE_IMAGE_WIDTH = 1200  # картинки в самой статье и превью для соцсетей
+
 # --- Погода (с таймаутом и кэшем на 10 минут) ---
 _weather_cache = {'time': 0, 'data': None}
 
@@ -120,6 +124,36 @@ def strip_html_tags(text):
 def parse_date(value):
     return datetime.fromisoformat(value.replace('Z', '+00:00'))
 
+# --- Автоматическая оптимизация картинок Cloudinary ---
+def optimize_image_url(url, width=CARD_IMAGE_WIDTH):
+    """
+    Для ссылок Cloudinary добавляет параметры сжатия и размера:
+    c_limit,w_800,q_auto,f_auto. Остальные ссылки возвращает без изменений.
+    Если параметры уже есть в ссылке, они заменяются новыми, а не дублируются.
+    """
+    if not url:
+        return url
+    url = url.strip()
+    marker = '/image/upload/'
+    if 'res.cloudinary.com' not in url or marker not in url:
+        return url
+
+    head, tail = url.split(marker, 1)
+    parts = tail.split('/')
+
+    # Убираем старые параметры, всё что стоит до номера версии (v1234567890)
+    for i, part in enumerate(parts):
+        if re.fullmatch(r'v\d+', part):
+            parts = parts[i:]
+            break
+    else:
+        # Ссылка без версии: убираем сегменты вида w_800,q_auto и подобные
+        while len(parts) > 1 and re.match(r'^[a-z]{1,3}_', parts[0]):
+            parts = parts[1:]
+
+    transform = f"c_limit,w_{width},q_auto,f_auto"
+    return f"{head}{marker}{transform}/{'/'.join(parts)}"
+
 # --- Верификация поисковиков ---
 @app.route('/google57845417bd9a6989.html')
 def google_verification():
@@ -194,7 +228,8 @@ def get_posts(category, page=1, per_page=6):
     for post in posts:
         post['date_posted'] = parse_date(post['date_posted'])
         main_img = read_client.from_('image').select("url").eq('post_id', post['id']).order('is_main', desc=True).order('id', desc=False).limit(1).execute().data
-        post['main_image_url'] = main_img[0]['url'] if main_img else ''
+        # Картинка для карточки: автоматически сжимается и уменьшается
+        post['main_image_url'] = optimize_image_url(main_img[0]['url'], CARD_IMAGE_WIDTH) if main_img else ''
 
     return posts, total_pages, page
 
@@ -275,6 +310,9 @@ def post(post_id):
         pass
 
     images_data = read_client.from_('image').select("url").eq('post_id', post_id).order('is_main', desc=True).order('id', desc=False).execute().data
+    # Картинки статьи: автоматически сжимаются и уменьшаются
+    for img in images_data:
+        img['url'] = optimize_image_url(img['url'], ARTICLE_IMAGE_WIDTH)
     post_data['images'] = images_data
     post_data['main_image_url'] = images_data[0]['url'] if images_data else ''
 
