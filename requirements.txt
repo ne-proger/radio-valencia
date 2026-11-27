@@ -3,12 +3,12 @@ flask-sqlalchemy
 werkzeug
 requests
 markdown
-
+pymdown-extensions
+bleach
 
 postgrest-py
 gotrue
 realtime
 storage3
-
 
 gunicorn
