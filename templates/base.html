@@ -23,101 +23,112 @@
     <meta name="twitter:description" content="{{ og_description or 'Свежие новости из Валенсии' }}">
     <meta name="twitter:image" content="{{ share_image or 'https://radio-valencia.onrender.com/static/fav.png' }}">
 
+    <meta name="theme-color" content="#0F2A3D">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='fav.png', v=1) }}">
 
-    <!-- Tailwind + плагин typography (нужен для оформления статей: заголовки, списки, таблицы) -->
+    <!-- Шрифты: Golos Text (интерфейс) и Literata (заголовки новостей и текст статей) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;800&family=Literata:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind + плагин typography -->
     <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <script>
+        // Фирменные цвета и шрифты. Все прежние красные классы (red-600 и др.) теперь
+        // автоматически становятся апельсиновыми, менять другие страницы для этого не нужно.
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Golos Text"', 'system-ui', 'sans-serif'],
+                        serif: ['Literata', 'Georgia', 'serif']
+                    },
+                    colors: {
+                        red: {
+                            50: '#FFF4EC', 100: '#FFE6D5', 200: '#FFCBA8', 300: '#FFA66B',
+                            400: '#F7843A', 500: '#F26A1B', 600: '#C2480A', 700: '#A33B08',
+                            800: '#7F2E08', 900: '#5E2406'
+                        },
+                        ink: '#0F2A3D'
+                    }
+                }
+            }
+        };
+    </script>
 
     <style>
-        .header-gradient {
-            background-image: linear-gradient(to right, #ef4444, #f97316);
-            height: 4px;
-        }
+        body { background: #F6F8FA; color: #0F2A3D; }
+        .tab-link { display: block; padding: 12px 14px; font-size: 15px; white-space: nowrap; color: #45606F; }
+        .tab-link:hover { color: #0F2A3D; }
+        .tab-link[aria-current="page"] { color: #0F2A3D; font-weight: 600; box-shadow: inset 0 -3px 0 #F26A1B; }
+        .nav-link { display: block; padding: 8px 2px; font-size: 14px; color: rgba(255,255,255,.72); }
+        .nav-link:hover { color: #fff; }
+        .nav-link[aria-current="page"] { color: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #F26A1B; }
+        .no-scrollbar { scrollbar-width: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
     </style>
 
     {% block structured_data %}{% endblock %}
 </head>
 
-<body class="bg-gray-50 font-sans">
+<body class="font-sans antialiased">
 
-<header class="bg-white shadow-md sticky top-0 z-50">
-    <div class="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <div class="flex justify-between items-center relative">
+{% set nav = [
+    ('home', 'home', 'Главная'),
+    ('history', 'history', 'История'),
+    ('finance', 'finance', 'Финансы'),
+    ('sport', 'sport', 'Спорт'),
+    ('contacts', 'contacts', 'Контакты')
+] %}
 
-            <div class="text-2xl sm:text-3xl font-bold">
-                <a href="{{ url_for('home') }}" class="text-red-600 hover:text-red-800 transition">
-                    RADIO VALENCIA
-                </a>
-            </div>
+<header class="md:sticky md:top-0 z-50">
 
-            <!-- DESKTOP MENU -->
-            <nav class="hidden md:flex space-x-6 text-sm font-medium">
-                <a href="{{ url_for('home') }}" class="{% if current_section == 'home' %}text-red-600 font-bold{% else %}text-gray-700 hover:text-red-600{% endif %}">Главная</a>
-                <a href="{{ url_for('history') }}" class="{% if current_section == 'history' %}text-red-600 font-bold{% else %}text-gray-700 hover:text-red-600{% endif %}">История</a>
-                <a href="{{ url_for('finance') }}" class="{% if current_section == 'finance' %}text-red-600 font-bold{% else %}text-gray-700 hover:text-red-600{% endif %}">Финансы</a>
-                <a href="{{ url_for('sport') }}" class="{% if current_section == 'sport' %}text-red-600 font-bold{% else %}text-gray-700 hover:text-red-600{% endif %}">Спорт</a>
-                <a href="{{ url_for('contacts') }}" class="{% if current_section == 'contacts' %}text-red-600 font-bold{% else %}text-gray-700 hover:text-red-600{% endif %}">Контакты</a>
+    <!-- Тёмная шапка -->
+    <div class="bg-ink border-b-[3px] border-red-500">
+        <div class="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-14 md:h-16">
 
+            <a href="{{ url_for('home') }}" class="text-white text-xl sm:text-2xl tracking-wide" aria-label="RADIO VALENCIA — на главную">
+                Radio <span class="font-extrabold">Valencia</span>
+            </a>
+
+            <!-- Меню на компьютере -->
+            <nav class="hidden md:flex items-center gap-6" aria-label="Разделы сайта">
+                {% for key, endpoint, label in nav %}
+                <a href="{{ url_for(endpoint) }}" class="nav-link" {% if current_section == key %}aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
                 {% if session.get('logged_in') %}
-                    <a href="{{ url_for('admin_dashboard') }}" class="text-red-600 font-semibold">Админка</a>
-                    <a href="{{ url_for('logout') }}" class="text-gray-500 hover:text-gray-900">Выход</a>
+                <span class="w-px h-5 bg-white/20" aria-hidden="true"></span>
+                <a href="{{ url_for('admin_dashboard') }}" class="nav-link !text-red-300 hover:!text-red-200">Админка</a>
+                <a href="{{ url_for('logout') }}" class="nav-link">Выход</a>
                 {% endif %}
             </nav>
 
-            <!-- MOBILE BUTTON -->
-            <button id="mobile-menu-button" class="md:hidden text-gray-700" aria-label="Открыть меню">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path id="burger-icon" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M4 6h16M4 12h16M4 18h16"/>
-                    <path id="close-icon" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-
-        <!-- MOBILE MENU -->
-        <div id="mobile-dropdown"
-             class="md:hidden absolute top-full left-0 right-0 bg-white shadow-lg overflow-hidden max-h-0 transition-all duration-300">
-            <nav class="flex flex-col py-2">
-                <a href="{{ url_for('home') }}" class="px-6 py-3 {% if current_section == 'home' %}text-red-600 font-bold{% endif %}">Главная</a>
-                <a href="{{ url_for('history') }}" class="px-6 py-3 {% if current_section == 'history' %}text-red-600 font-bold{% endif %}">История</a>
-                <a href="{{ url_for('finance') }}" class="px-6 py-3 {% if current_section == 'finance' %}text-red-600 font-bold{% endif %}">Финансы</a>
-                <a href="{{ url_for('sport') }}" class="px-6 py-3 {% if current_section == 'sport' %}text-red-600 font-bold{% endif %}">Спорт</a>
-                <a href="{{ url_for('contacts') }}" class="px-6 py-3 {% if current_section == 'contacts' %}text-red-600 font-bold{% endif %}">Контакты</a>
-
-                {% if session.get('logged_in') %}
-                    <a href="{{ url_for('admin_dashboard') }}" class="px-6 py-3 text-red-600 font-semibold">Админка</a>
-                    <a href="{{ url_for('logout') }}" class="px-6 py-3 text-gray-600">Выход</a>
-                {% endif %}
-            </nav>
+            <!-- На телефоне справа показываем только вход в админку, если вы вошли -->
+            {% if session.get('logged_in') %}
+            <a href="{{ url_for('admin_dashboard') }}" class="md:hidden text-sm font-semibold text-red-300">Админка</a>
+            {% endif %}
         </div>
     </div>
 
-    <div class="header-gradient"></div>
+    <!-- Вкладки разделов на телефоне -->
+    <nav class="md:hidden bg-white border-b border-gray-200 overflow-x-auto no-scrollbar" aria-label="Разделы сайта">
+        <div class="flex px-2 min-w-max">
+            {% for key, endpoint, label in nav %}
+            <a href="{{ url_for(endpoint) }}" class="tab-link" {% if current_section == key %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+            {% if session.get('logged_in') %}
+            <a href="{{ url_for('logout') }}" class="tab-link">Выход</a>
+            {% endif %}
+        </div>
+    </nav>
 </header>
 
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const btn = document.getElementById('mobile-menu-button');
-    const menu = document.getElementById('mobile-dropdown');
-    const burger = document.getElementById('burger-icon');
-    const close = document.getElementById('close-icon');
-
-    btn.addEventListener('click', () => {
-        menu.classList.toggle('max-h-0');
-        menu.classList.toggle('max-h-96');
-        burger.classList.toggle('hidden');
-        close.classList.toggle('hidden');
-    });
-});
-</script>
-
-<!-- Сообщения об успехе / ошибке (flash) -->
+<!-- Сообщения об успехе / ошибке -->
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
   <div class="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 space-y-2">
     {% for category, message in messages %}
-    <div class="rounded-lg px-4 py-3 text-sm font-medium
+    <div class="rounded-sm px-4 py-3 text-sm font-medium
         {% if category == 'success' %}bg-green-100 text-green-800
         {% elif category == 'danger' %}bg-red-100 text-red-800
         {% elif category == 'warning' %}bg-yellow-100 text-yellow-800
@@ -129,12 +140,12 @@ document.addEventListener('DOMContentLoaded', () => {
   {% endif %}
 {% endwith %}
 
-<main class="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<main class="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
     {% block content %}{% endblock %}
 </main>
 
-<footer class="bg-white border-t mt-12">
-    <div class="max-w-screen-xl mx-auto px-4 py-6 text-center text-sm text-gray-500">
+<footer class="bg-ink mt-12">
+    <div class="max-w-screen-xl mx-auto px-4 py-6 text-center text-sm text-white/60">
         &copy; {{ datetime.now().year }} RADIO VALENCIA. Все права защищены.
     </div>
 </footer>
