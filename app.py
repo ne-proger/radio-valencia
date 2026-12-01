@@ -12,12 +12,16 @@ import bleach
 from datetime import datetime
 from xml.etree.ElementTree import Element, SubElement, tostring
 
+try:
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo('Europe/Madrid')
+except Exception:
+    TZ = None  # если часовой пояс недоступен, время будет по серверу
+
 app = Flask(__name__)
 
 # --- Секреты берутся из переменных окружения Render ---
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
-# Если SECRET_KEY не задан, будет создан временный. Тогда после каждого перезапуска сайта
-# сессии сбрасываются и админку придётся входить заново.
 
 ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'admin')
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD')  # если не задан, вход в админку закрыт
@@ -47,6 +51,41 @@ CATEGORIES = {'news', 'history', 'finance', 'sport'}
 # --- Размеры картинок (в пикселях по ширине) ---
 CARD_IMAGE_WIDTH = 800      # карточки на главной и в разделах
 ARTICLE_IMAGE_WIDTH = 1200  # картинки в самой статье и превью для соцсетей
+
+# --- Русские даты ---
+RU_MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+             'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+RU_WEEKDAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
+
+def now_local():
+    return datetime.now(TZ) if TZ else datetime.now()
+
+def day_label(dt):
+    """Подпись группы новостей: Сегодня, Вчера или дата."""
+    today = now_local().date()
+    d = dt.date()
+    delta = (today - d).days
+    if delta == 0:
+        return 'Сегодня'
+    if delta == 1:
+        return 'Вчера'
+    label = f"{d.day} {RU_MONTHS[d.month - 1]}"
+    if d.year != today.year:
+        label += f" {d.year}"
+    return label
+
+def group_posts(posts):
+    """Главная новость отдельно, остальные новости группами по дням."""
+    hero = posts[0] if posts and posts[0].get('is_pinned') else None
+    rest = posts[1:] if hero else posts
+    groups = []
+    for p in rest:
+        label = 'Закреплено' if p.get('is_pinned') else day_label(p['date_posted'])
+        if groups and groups[-1]['label'] == label:
+            groups[-1]['posts'].append(p)
+        else:
+            groups.append({'label': label, 'posts': [p]})
+    return hero, groups
 
 # --- Погода (с таймаутом и кэшем на 10 минут) ---
 _weather_cache = {'time': 0, 'data': None}
@@ -85,11 +124,11 @@ def get_weather_data():
 
 # --- Markdown: один фильтр, с очисткой HTML ---
 MD_EXTENSIONS = [
-    'markdown.extensions.extra',      # таблицы, блоки кода и др.
-    'markdown.extensions.nl2br',      # перенос строки превращается в <br>
+    'markdown.extensions.extra',
+    'markdown.extensions.nl2br',
     'markdown.extensions.sane_lists',
-    'pymdownx.tasklist',              # - [x] чекбоксы
-    'pymdownx.tilde',                 # ~~зачёркнуто~~
+    'pymdownx.tasklist',
+    'pymdownx.tilde',
 ]
 
 ALLOWED_TAGS = [
@@ -114,22 +153,29 @@ def convert_markdown(text):
     return render_markdown(text)
 
 @app.context_processor
-def inject_datetime():
-    return {'datetime': datetime}
+def inject_globals():
+    n = now_local()
+    return {
+        'datetime': datetime,
+        'today_info': {'weekday': RU_WEEKDAYS[n.weekday()],
+                       'date': f"{n.day} {RU_MONTHS[n.month - 1]}"},
+    }
 
 def strip_html_tags(text):
     clean = re.sub(r'<.*?>', '', text)
     return clean.replace('\n', ' ').strip()
 
 def parse_date(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+    dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    if TZ and dt.tzinfo:
+        dt = dt.astimezone(TZ)   # время по Валенсии
+    return dt
 
 # --- Автоматическая оптимизация картинок Cloudinary ---
 def optimize_image_url(url, width=CARD_IMAGE_WIDTH):
     """
     Для ссылок Cloudinary добавляет параметры сжатия и размера:
     c_limit,w_800,q_auto,f_auto. Остальные ссылки возвращает без изменений.
-    Если параметры уже есть в ссылке, они заменяются новыми, а не дублируются.
     """
     if not url:
         return url
@@ -141,13 +187,11 @@ def optimize_image_url(url, width=CARD_IMAGE_WIDTH):
     head, tail = url.split(marker, 1)
     parts = tail.split('/')
 
-    # Убираем старые параметры, всё что стоит до номера версии (v1234567890)
     for i, part in enumerate(parts):
         if re.fullmatch(r'v\d+', part):
             parts = parts[i:]
             break
     else:
-        # Ссылка без версии: убираем сегменты вида w_800,q_auto и подобные
         while len(parts) > 1 and re.match(r'^[a-z]{1,3}_', parts[0]):
             parts = parts[1:]
 
@@ -228,7 +272,6 @@ def get_posts(category, page=1, per_page=6):
     for post in posts:
         post['date_posted'] = parse_date(post['date_posted'])
         main_img = read_client.from_('image').select("url").eq('post_id', post['id']).order('is_main', desc=True).order('id', desc=False).limit(1).execute().data
-        # Картинка для карточки: автоматически сжимается и уменьшается
         post['main_image_url'] = optimize_image_url(main_img[0]['url'], CARD_IMAGE_WIDTH) if main_img else ''
 
     return posts, total_pages, page
@@ -243,7 +286,9 @@ def pagination_info(total_pages, current_page):
 @app.route("/page/<int:page>")
 def home(page=1):
     posts, total_pages, current_page = get_posts('news', page)
-    return render_template('home.html', posts=posts, weather=get_weather_data(),
+    hero, groups = group_posts(posts)
+    return render_template('home.html', posts=posts, hero=hero, groups=groups,
+                           weather=get_weather_data(),
                            pagination=pagination_info(total_pages, current_page),
                            current_section='home',
                            title='Главная — RADIO VALENCIA',
@@ -303,14 +348,12 @@ def post(post_id):
         abort(404)
     post_data = rows[0]
 
-    # счётчик просмотров (если не получилось, страница всё равно откроется)
     try:
         write_client.from_('post').update({'views': (post_data.get('views') or 0) + 1}).eq('id', post_id).execute()
     except Exception:
         pass
 
     images_data = read_client.from_('image').select("url").eq('post_id', post_id).order('is_main', desc=True).order('id', desc=False).execute().data
-    # Картинки статьи: автоматически сжимаются и уменьшаются
     for img in images_data:
         img['url'] = optimize_image_url(img['url'], ARTICLE_IMAGE_WIDTH)
     post_data['images'] = images_data
