@@ -3,81 +3,81 @@
 {% block content %}
 {% set months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'] %}
 
-{# Закреплённая новость показывается крупно, остальные идут сеткой #}
-{% set hero = posts[0] if (posts and posts[0].is_pinned) else none %}
-{% set rest = posts[1:] if hero else posts %}
-
+{% if not hero %}
 <h1 class="sr-only">RADIO VALENCIA — новости Валенсии</h1>
+{% endif %}
 
-{% if weather %}
-<div class="mb-6">
+{# ============ Полоса «Сегодня»: дата и погода ============ #}
+<div class="mb-5">
     {% include '_weather_widget.html' %}
 </div>
-{% endif %}
 
 {% if posts %}
 
-{# ================= ГЛАВНАЯ НОВОСТЬ ================= #}
+{# ============ Главная новость ============ #}
 {% if hero %}
 <a href="{{ url_for('post', post_id=hero.id) }}"
-   class="group relative block mb-6 sm:mb-8 rounded-2xl overflow-hidden bg-gradient-to-br from-red-600 to-orange-500">
-    <div class="relative aspect-[4/3] sm:aspect-[21/9]">
+   class="group block md:grid md:grid-cols-5 md:gap-6 md:items-center">
+    <div class="md:col-span-3 aspect-[16/10] bg-ink/10 rounded-sm overflow-hidden">
         {% if hero.main_image_url %}
         <img src="{{ hero.main_image_url }}" alt="{{ hero.title }}" fetchpriority="high"
-             class="absolute inset-0 w-full h-full object-cover">
+             class="w-full h-full object-cover">
         {% endif %}
-
-        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
-
-        <div class="absolute inset-x-0 bottom-0 p-4 sm:p-8 text-white">
-            <div class="flex items-center gap-2 text-xs mb-2">
-                <span class="bg-red-600 rounded px-2 py-0.5 font-semibold uppercase tracking-wide">Главное</span>
-                <span class="text-white/80">
-                    {{ hero.date_posted.day }} {{ months[hero.date_posted.month - 1] }}{% if hero.date_posted.year != datetime.now().year %} {{ hero.date_posted.year }}{% endif %}
-                </span>
-            </div>
-            <h2 class="text-xl sm:text-3xl font-bold leading-tight tracking-tight max-w-3xl line-clamp-3">
-                {{ hero.title }}
-            </h2>
-            <p class="hidden sm:block mt-2 max-w-2xl text-white/85 line-clamp-2">
-                {{ hero.content | markdown | striptags | truncate(180, False, '…') }}
-            </p>
+    </div>
+    <div class="md:col-span-2">
+        <span class="inline-block mt-3 md:mt-0 px-2 py-0.5 bg-red-500 text-ink text-xs font-semibold rounded-sm">Главное</span>
+        <h1 class="mt-2 font-serif font-semibold text-[25px] md:text-4xl leading-tight group-hover:text-red-600 transition">
+            {{ hero.title }}
+        </h1>
+        <p class="hidden md:block mt-3 text-gray-600 leading-relaxed line-clamp-3">
+            {{ hero.content | markdown | striptags | truncate(220, False, '…') }}
+        </p>
+        <div class="mt-2 text-[13px] text-gray-500">
+            {{ hero.date_posted.day }} {{ months[hero.date_posted.month - 1] }}{% if hero.date_posted.year != datetime.now().year %} {{ hero.date_posted.year }}{% endif %}
         </div>
     </div>
 </a>
 {% endif %}
 
-<h2 class="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">Последние новости</h2>
+{# ============ Новости по дням ============ #}
+{% for group in groups %}
+<section>
+    <h2 class="mt-7 mb-1 pt-2 border-t-2 border-ink text-[15px] font-semibold">{{ group.label }}</h2>
 
-{# ================= СЕТКА НОВОСТЕЙ ================= #}
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
-    {% for post in rest %}
-    <a href="{{ url_for('post', post_id=post.id) }}"
-       class="group flex flex-row-reverse sm:flex-col gap-3 sm:gap-0 bg-white rounded-xl border border-gray-100 p-3 sm:p-0 sm:overflow-hidden hover:shadow-md transition">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 md:gap-5 md:mt-3">
+        {% for post in group.posts %}
+        <a href="{{ url_for('post', post_id=post.id) }}"
+           class="group flex gap-3 py-3.5 border-t border-gray-200 md:flex-col md:gap-0 md:py-0 md:border md:bg-white md:hover:shadow-md transition">
 
-        <div class="shrink-0 w-28 h-24 sm:w-full sm:h-auto sm:aspect-[16/10] rounded-lg sm:rounded-none overflow-hidden bg-gray-100">
-            {% if post.main_image_url %}
-            <img src="{{ post.main_image_url }}" alt="{{ post.title }}" loading="lazy"
-                 class="w-full h-full object-cover sm:group-hover:scale-105 transition-transform duration-500">
-            {% endif %}
-        </div>
-
-        <div class="min-w-0 flex-1 sm:p-4">
-            <div class="text-xs text-gray-500">
-                {{ post.date_posted.day }} {{ months[post.date_posted.month - 1] }}{% if post.date_posted.year != datetime.now().year %} {{ post.date_posted.year }}{% endif %}
+            <div class="min-w-0 flex-1 md:p-4">
+                <h3 class="font-semibold leading-snug line-clamp-3 md:text-lg md:line-clamp-2 group-hover:text-red-600 transition">
+                    {{ post.title }}
+                </h3>
+                <p class="hidden md:block mt-2 text-sm text-gray-600 leading-relaxed line-clamp-3">
+                    {{ post.content | markdown | striptags | truncate(150, False, '…') }}
+                </p>
+                <div class="mt-1 md:mt-3 text-[13px] text-gray-500">
+                    {% if group.label == 'Закреплено' %}
+                    {{ post.date_posted.day }} {{ months[post.date_posted.month - 1] }}
+                    {% else %}
+                    {{ post.date_posted.strftime('%H:%M') }}
+                    {% endif %}
+                </div>
             </div>
-            <h3 class="mt-1 font-semibold text-gray-900 leading-snug sm:text-lg line-clamp-3 sm:line-clamp-2">
-                {{ post.title }}
-            </h3>
-            <p class="hidden sm:block mt-2 text-sm text-gray-600 line-clamp-3">
-                {{ post.content | markdown | striptags | truncate(150, False, '…') }}
-            </p>
-        </div>
-    </a>
-    {% endfor %}
-</div>
 
-{# ================= ПАГИНАЦИЯ ================= #}
+            <div class="shrink-0 w-[84px] h-[72px] bg-gray-200 rounded-sm overflow-hidden md:order-first md:w-full md:h-auto md:aspect-[16/10] md:rounded-none">
+                {% if post.main_image_url %}
+                <img src="{{ post.main_image_url }}" alt="" loading="lazy"
+                     class="w-full h-full object-cover md:group-hover:scale-105 transition-transform duration-500">
+                {% endif %}
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endfor %}
+
+{# ============ Страницы ============ #}
 {% if pagination.pages > 1 %}
 {% set cur = pagination.page %}
 {% set total = pagination.pages %}
@@ -86,15 +86,15 @@
 
         {% if pagination.has_prev %}
         <a href="{{ url_for('home') if pagination.prev_num == 1 else url_for('home', page=pagination.prev_num) }}"
-           class="px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 transition" aria-label="Назад">←</a>
+           class="px-3 py-2 rounded-sm border border-gray-300 bg-white hover:bg-gray-100 transition" aria-label="Назад">←</a>
         {% endif %}
 
         {% for p in range(1, total + 1) %}
             {% if p == cur %}
-                <span class="px-3 py-2 rounded-lg bg-red-600 text-white font-semibold">{{ p }}</span>
+                <span class="px-3 py-2 rounded-sm bg-ink text-white font-semibold">{{ p }}</span>
             {% elif p == 1 or p == total or (p - cur)|abs <= 1 %}
                 <a href="{{ url_for('home') if p == 1 else url_for('home', page=p) }}"
-                   class="px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 transition">{{ p }}</a>
+                   class="px-3 py-2 rounded-sm border border-gray-300 bg-white hover:bg-gray-100 transition">{{ p }}</a>
             {% elif (p - cur)|abs == 2 %}
                 <span class="px-1 text-gray-400">…</span>
             {% endif %}
@@ -102,7 +102,7 @@
 
         {% if pagination.has_next %}
         <a href="{{ url_for('home', page=pagination.next_num) }}"
-           class="px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 transition" aria-label="Вперёд">→</a>
+           class="px-3 py-2 rounded-sm border border-gray-300 bg-white hover:bg-gray-100 transition" aria-label="Вперёд">→</a>
         {% endif %}
 
     </div>
