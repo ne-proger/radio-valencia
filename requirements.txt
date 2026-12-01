@@ -5,6 +5,7 @@ requests
 markdown
 pymdown-extensions
 bleach
+tzdata
 
 postgrest-py
 gotrue
